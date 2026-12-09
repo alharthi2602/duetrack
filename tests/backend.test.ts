@@ -54,6 +54,7 @@ beforeAll(async () => {
     readFileSync("supabase/migrations/002_cash_and_income.sql", "utf8"),
   );
   await db.exec(readFileSync("supabase/migrations/003_cash_attachments.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/004_heirs_accounts.sql", "utf8"));
 }, 30000);
 afterAll(async () => await db.close());
 describe.sequential("PostgreSQL migration and authorization", () => {
@@ -419,4 +420,53 @@ describe.sequential("Private cash attachments", () => {
     await user(alice);
     await expect(change(crypto.randomUUID(),"cash_account",{...account,attachment:attachment(reserved)},0)).rejects.toThrow("cleanup in progress");
   });
+});
+
+describe.sequential("Heirs backend isolation and ownership",()=>{
+ const a=crypto.randomUUID(),e=crypto.randomUUID(),cash=crypto.randomUUID(),proof=crypto.randomUUID();
+ const data={name:"Heir A",currency:"AED",openingDate:"2026-12-01",openingBalance:13500000,notes:"Managed funds"};
+ const movement={accountId:a,currency:"AED",direction:"in",amount:2000000,date:"2026-12-03",category:"funds_received",description:"Deposit"};
+ it("creates independent records and advertises capability without exposing private save functions",async()=>{
+  await user(alice);expect((await db.query<any>("select duetrack_capabilities() as c")).rows[0].c.heirs).toBe(true);
+  await expect(db.query("select apply_change_v3($1,'heir_account',$2::jsonb,false,0,$3)",[a,JSON.stringify(data),crypto.randomUUID()])).rejects.toThrow("permission denied");
+  expect((await change(a,"heir_account",data,0)).row.kind).toBe("heir_account");expect((await change(e,"heir_entry",movement,0)).row.owner).toBe(alice);
+ });
+ it("prevents other users reading, attaching to, or editing an heir account",async()=>{
+  await user(bob);expect((await db.query("select * from records where id=$1",[a])).rows).toHaveLength(0);
+  await expect(change(a,"heir_account",data,1)).rejects.toThrow("Not authorized");
+  await expect(change(crypto.randomUUID(),"heir_entry",movement,0)).rejects.toThrow("Heir account unavailable");
+ });
+ it("prevents links between heirs and property cash or payment types",async()=>{
+  await user(alice);await change(cash,"cash_account",data,0);
+  await expect(change(crypto.randomUUID(),"heir_entry",{...movement,accountId:cash},0)).rejects.toThrow("Heir account unavailable");
+  await expect(change(crypto.randomUUID(),"cash_entry",{...movement,category:"other"},0)).rejects.toThrow("Cash account unavailable");
+  await expect(change(crypto.randomUUID(),"heir_entry",{...movement,typeId:crypto.randomUUID()},0)).rejects.toThrow("cannot be linked");
+  await expect(change(crypto.randomUUID(),"payment",{...payment,typeId:a},0)).rejects.toThrow("Payment type unavailable");
+ });
+ it("enforces dates, currency, amounts, categories and fixed opening balances",async()=>{
+  await user(alice);
+  for(const invalid of [{currency:"USD"},{date:"2026-11-30"},{amount:1.5},{amount:0},{category:"mortgage"}])await expect(change(crypto.randomUUID(),"heir_entry",{...movement,...invalid},0)).rejects.toThrow();
+  await expect(change(a,"heir_account",{...data,openingBalance:1},1)).rejects.toThrow("Opening balance is fixed");
+  await expect(change(a,"heir_account",data,1,true)).rejects.toThrow("heir entries first");
+ });
+ it("deduplicates retries and rejects stale overwrites",async()=>{
+  await user(alice);const mutation=crypto.randomUUID();
+  const first=await change(e,"heir_entry",{...movement,amount:2100000},1,false,mutation);
+  expect(await change(e,"heir_entry",{...movement,amount:2100000},1,false,mutation)).toEqual(first);
+  expect((await change(e,"heir_entry",movement,1)).conflict).toBe(true);
+ });
+ it("validates private attachments and preserves cleanup references",async()=>{
+  await user(alice);const attachment={id:proof,name:"heir.pdf",mime:"application/pdf",size:10};
+  await expect(change(a,"heir_account",{...data,attachment},1)).rejects.toThrow("Upload attachment before saving");
+  await db.query("insert into storage.objects(bucket_id,name) values('receipts',$1)",[alice+"/"+proof]);
+  await change(a,"heir_account",{...data,attachment},1);
+  await db.exec("reset role");expect((await db.query<any>("select claim_receipt_cleanup($1,$2) as claimed",[alice,alice+"/"+proof])).rows[0].claimed).toBe(false);
+  await user(alice);await change(a,"heir_account",data,2);
+  await db.exec("reset role");expect((await db.query("select * from receipt_gc where path=$1",[alice+"/"+proof])).rows).toHaveLength(1);
+ });
+ it("deletes dependent entries first and keeps tombstones",async()=>{
+  await user(alice);await change(e,"heir_entry",movement,2,true);
+  expect((await change(a,"heir_account",data,3,true)).row.deleted).toBe(true);
+  expect((await change(e,"heir_entry",movement,2)).conflict).toBe(true);
+ });
 });

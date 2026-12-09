@@ -80,8 +80,17 @@ export const cashEntrySchema = z.object({
 });
 export type CashAccount = z.infer<typeof cashAccountSchema>;
 export type CashEntry = z.infer<typeof cashEntrySchema>;
+export const heirAccountSchema = cashAccountSchema.extend({
+  notes: z.string().max(2000).default(""),
+});
+export const heirCategories = ["funds_received","distribution","expense","adjustment","other"] as const;
+export const heirEntrySchema = cashEntrySchema.omit({typeId: true, category: true}).extend({
+  category: z.enum(heirCategories),
+});
+export type HeirAccount = z.infer<typeof heirAccountSchema>;
+export type HeirEntry = z.infer<typeof heirEntrySchema>;
 export type Kind =
-  "payment" | "type" | "preferences" | "cash_account" | "cash_entry";
+  "payment" | "type" | "preferences" | "cash_account" | "cash_entry" | "heir_account" | "heir_entry";
 export interface Row {
   id: string;
   kind: Kind;
@@ -189,6 +198,8 @@ export function validateRow(r: Row) {
       "preferences",
       "cash_account",
       "cash_entry",
+      "heir_account",
+      "heir_entry",
     ]),
     version: z.number().int().nonnegative(),
     deleted: z.boolean(),
@@ -201,6 +212,8 @@ export function validateRow(r: Row) {
         ? cashAccountSchema
         : r.kind === "cash_entry"
           ? cashEntrySchema
+          : r.kind === "heir_account" ? heirAccountSchema
+          : r.kind === "heir_entry" ? heirEntrySchema
           : prefsSchema
   ).parse(r.data);
   return r;

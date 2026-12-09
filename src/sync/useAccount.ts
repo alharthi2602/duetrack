@@ -28,13 +28,15 @@ export function useAccount(owner: string) {
   const closing = useRef(false);
   const demo = owner === "demo";
   const [advanced, setAdvanced] = useState(
-    owner === "demo" || ["2","3"].includes(localStorage.getItem("duetrack-schema-version") || ""),
+    owner === "demo" || ["2","3","4"].includes(localStorage.getItem("duetrack-schema-version") || ""),
   );
   const advancedRef = useRef(advanced);
-  const [cashAttachments, setCashAttachments] = useState(demo || localStorage.getItem("duetrack-schema-version") === "3");
+  const [cashAttachments, setCashAttachments] = useState(demo || ["3","4"].includes(localStorage.getItem("duetrack-schema-version") || ""));
   const cashAttachmentsRef = useRef(cashAttachments);
+  const [heirs, setHeirs] = useState(demo || localStorage.getItem("duetrack-schema-version") === "4");
+  const heirsRef = useRef(heirs);
   async function checkCapabilities() {
-    if (demo || cashAttachmentsRef.current || !cloud || !navigator.onLine) return;
+    if (demo || heirsRef.current || !cloud || !navigator.onLine) return;
     const { data, error } = await cloud.rpc("duetrack_capabilities");
     if (!error && data?.cash && data?.income && mounted.current) {
       advancedRef.current = true;
@@ -43,7 +45,8 @@ export function useAccount(owner: string) {
         cashAttachmentsRef.current = true;
         setCashAttachments(true);
       }
-      localStorage.setItem("duetrack-schema-version", data.cashAttachments ? "3" : "2");
+      if (data.heirs) {heirsRef.current = true; setHeirs(true);}
+      localStorage.setItem("duetrack-schema-version", data.heirs ? "4" : data.cashAttachments ? "3" : "2");
     }
   }
   async function commit(s: Snapshot) {
@@ -96,6 +99,7 @@ export function useAccount(owner: string) {
   }
   async function change(rows: Row[], files: {id: string; blob: Blob}[] = []) {
     const validated = rows.map(validateRow);
+    if (!heirsRef.current && validated.some(r => r.kind === "heir_account" || r.kind === "heir_entry")) throw Error("Apply Supabase migration 004_heirs_accounts.sql before using The Heirs Accounts.");
     if (!cashAttachmentsRef.current && validated.some(r => !r.deleted && (r.kind === "cash_account" || r.kind === "cash_entry") && r.data.attachment)) throw Error("Apply Supabase migration 003_cash_attachments.sql before adding cash attachments.");
     if (
       !advancedRef.current &&
@@ -227,6 +231,7 @@ export function useAccount(owner: string) {
     syncing,
     error,
     progress,
+    heirs,
     advanced,
     cashAttachments,
     prefs,
