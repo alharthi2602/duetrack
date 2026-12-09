@@ -1,11 +1,12 @@
 import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 import { Row, validateRow } from "../payments/model";
+import { isHeir, validateHeirLinks } from "../heirs/rules";
 import { validateCashLinks } from "../cash/rules";
 import { filePut } from "../sync/store";
 import { receipt } from "../attachments/service";
 export interface Backup {
   format: "duetrack";
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   exportedAt: string;
   rows: Row[];
 }
@@ -26,7 +27,7 @@ export async function exportBackup(
   files["backup.json"] = strToU8(
     JSON.stringify({
       format: "duetrack",
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       rows: active,
     }),
@@ -50,7 +51,7 @@ export function inspectBackup(bytes: Uint8Array) {
   const b = JSON.parse(strFromU8(files["backup.json"])) as Backup;
   if (
     b.format !== "duetrack" ||
-    ![1, 2].includes(b.version) ||
+    ![1, 2, 3].includes(b.version) ||
     !Array.isArray(b.rows) ||
     b.rows.length > 10000
   )
@@ -67,7 +68,9 @@ export function inspectBackup(bytes: Uint8Array) {
     validateRow(r);
     if (b.version === 1 && ["cash_account", "cash_entry"].includes(r.kind))
       throw Error("Unsupported version 1 record");
+    if (b.version < 3 && isHeir(r)) throw Error("Heirs records require backup version 3. Export again with the updated app.");
     validateCashLinks(r, b.rows);
+    validateHeirLinks(r, b.rows);
     if (r.deleted) throw Error("Backups must contain active records only");
     if (ids.has(r.id)) throw Error("Duplicate record in backup");
     ids.add(r.id);
@@ -110,6 +113,7 @@ export function restorePlan(
   current: Row[],
   incoming: Row[],
   mode: "Merge" | "Replace",
+  backupVersion: 1 | 2 | 3 = 3,
 ) {
   const existingPrefs = current.find(
     (r) => r.kind === "preferences" && !r.deleted,
@@ -127,16 +131,16 @@ export function restorePlan(
   if (mode === "Replace")
     rows.push(
       ...current
-        .filter((r) => !r.deleted && !rows.some((x) => x.id === r.id))
+        .filter((r) => !r.deleted && !(backupVersion < 3 && isHeir(r)) && !rows.some((x) => x.id === r.id))
         .map((r) => ({ ...r, deleted: true })),
     );
   return rows.sort((x, y) => {
     const rank = (r: Row) =>
       r.deleted
-        ? ["type", "cash_account"].includes(r.kind)
+        ? ["type", "cash_account", "heir_account"].includes(r.kind)
           ? 3
           : 2
-        : ["payment", "cash_entry"].includes(r.kind)
+        : ["payment", "cash_entry", "heir_entry"].includes(r.kind)
           ? 1
           : 0;
     return rank(x) - rank(y);

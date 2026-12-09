@@ -39,6 +39,7 @@ import {
   sorted,
   errorMessage,
 } from "../payments/model";
+import { HeirsWorkspace, HeirsView } from "./HeirsWorkspace";
 import { CashWorkspace } from "./CashWorkspace";
 import { duplicatePayment } from "../payments/duplicate";
 import { PaymentTypeForm } from "./PaymentTypeForm";
@@ -65,7 +66,7 @@ import {
 } from "../recurrence/rules";
 import "../styles.css";
 function ConflictSummary({ row }: { row: Row }) {
-  if (row.kind === "cash_entry")
+  if (row.kind === "cash_entry" || row.kind === "heir_entry")
     return (
       <dl>
         {[
@@ -85,7 +86,7 @@ function ConflictSummary({ row }: { row: Row }) {
         ))}
       </dl>
     );
-  if (row.kind === "cash_account")
+  if (row.kind === "cash_account" || row.kind === "heir_account")
     return (
       <dl>
         {[
@@ -95,6 +96,7 @@ function ConflictSummary({ row }: { row: Row }) {
             money(row.data.openingBalance, row.data.currency),
           ],
           ["Opening date", displayDate(row.data.openingDate)],
+          ...(row.kind === "heir_account" ? [["Notes", row.data.notes || "—"]] : []),
           ["Status", row.deleted ? "Deleted" : "Active"],
           ["Attachment", row.data.attachment?.name || "None"],
         ].map(([label, value]) => (
@@ -146,6 +148,9 @@ export function Dashboard({
   leave: () => void;
 }) {
   const a = useAccount(owner);
+  const [workspace, setWorkspace] = useState<"payments" | "heirs">("payments");
+  const inHeirs = workspace === "heirs";
+  function switchWorkspace(value: string) {setWorkspace(value === "heirs" ? "heirs" : "payments");setPanel(value === "heirs" ? "heirs_accounts" : "");setError("");}
   const [tab, setTab] = useState("all"),
     [viewsExpanded, setViewsExpanded] = useState(false),
     [query, setQuery] = useState(""),
@@ -308,7 +313,9 @@ export function Dashboard({
           </span>
           DueTrack
         </div>
+        <label className="workspace-switcher desktop-workspace">Workspace<select aria-label="Workspace" value={workspace} onChange={e=>switchWorkspace(e.target.value)}><option value="payments">Payments &amp; properties</option><option value="heirs">The Heirs Accounts</option></select></label>
         <p className="nav-label">YOUR WORKSPACE</p>
+        {inHeirs ? <>{[["accounts","Accounts"],["entries","Cash entries"],["reports","Reports"]].map(([key,label])=><button key={key} className={panel==="heirs_"+key?"nav active":"nav"} onClick={()=>setPanel("heirs_"+key)}><Wallet size={20} />{label}</button>)}</> : <>
         <button
           className={panel === "" ? "nav active" : "nav"}
           onClick={() => setPanel("")}
@@ -324,13 +331,6 @@ export function Dashboard({
           Payment types
         </button>
         <button
-          className={panel === "settings" ? "nav active" : "nav"}
-          onClick={() => setPanel("settings")}
-        >
-          <Settings size={20} />
-          Settings & backup
-        </button>
-        <button
           className={panel === "cash" ? "nav active" : "nav"}
           onClick={() => setPanel("cash")}
         >
@@ -344,10 +344,20 @@ export function Dashboard({
           <Cloud size={20} />
           Coverage forecast
         </button>
+</>}
+        <button
+          className={panel === "settings" ? "nav active" : "nav"}
+          onClick={() => setPanel("settings")}
+        >
+          <Settings size={20} />
+          Settings & backup
+        </button>
+
         <div className="sidebar-bottom">
           <div className="sync-caption">
             <Cloud size={18} />
-            {owner === "demo"
+            
+        {owner === "demo"
               ? "Local preview"
               : offline
                 ? "Offline · edits saved locally"
@@ -374,9 +384,9 @@ export function Dashboard({
       </aside>
       <main>
         <div className="topbar">
-          <span>YOUR PAYMENT WORKSPACE</span>
+          <span>{inHeirs ? "YOUR HEIRS WORKSPACE" : "YOUR PAYMENT WORKSPACE"}</span>
           <button
-            onClick={() => setPanel(panel === "settings" ? "" : "settings")}
+            onClick={() => setPanel(panel === "settings" ? (inHeirs ? "heirs_accounts" : "") : "settings")}
             aria-label="Settings"
           >
             <Settings size={20} />
@@ -387,6 +397,7 @@ export function Dashboard({
             <Check />
           </span>
           DueTrack
+          {inHeirs && <button className="mobile-heirs-settings" aria-label="Settings" onClick={()=>setPanel(panel==="settings"?"heirs_accounts":"settings")}><Settings size={18}/></button>}
           <button
             className="mobile-header-signout"
             onClick={() =>
@@ -399,6 +410,7 @@ export function Dashboard({
             Sign out
           </button>
         </div>
+        <label className="workspace-switcher mobile-workspace">Workspace<select aria-label="Workspace" value={workspace} onChange={e=>switchWorkspace(e.target.value)}><option value="payments">Payments &amp; properties</option><option value="heirs">The Heirs Accounts</option></select></label>
         {owner === "demo" && (
           <div className="preview-banner">
             Local preview · cloud accounts and cross-device sync require backend
@@ -432,7 +444,10 @@ export function Dashboard({
             <progress value={a.progress} max={100} />
           </div>
         )}
-        {panel === "" ? (
+        {panel.startsWith("heirs_") ? (
+          a.heirs ? <HeirsWorkspace rows={a.state.rows} owner={owner} day={day} currency={a.prefs.currency} change={a.change} view={panel.slice(6) as HeirsView} onNavigate={v=>setPanel("heirs_"+v)} /> :
+          <section className="settings-card"><h1>The Heirs Accounts</h1><h2>Backend update required</h2><p>Run migration 004_heirs_accounts.sql in your Supabase SQL Editor to enable this independent workspace. The app checks again when online.</p><a href="https://github.com/alharthi2602/duetrack/blob/main/supabase/migrations/004_heirs_accounts.sql" target="_blank" rel="noreferrer">Open migration 004</a></section>
+        ) : panel === "" ? (
           <>
             <div className="page-heading">
               <div>
@@ -1007,8 +1022,8 @@ export function Dashboard({
             <section className="settings-card">
               <h2>Backup & restore</h2>
               <p className="muted">
-                Download one ZIP with your payments, types, cash accounts, cash
-                entries, preferences and receipts. Store it somewhere private.
+                Download one ZIP with both workspaces: payments, property cash,
+                heirs accounts and entries, preferences and attachments. Store it somewhere private.
                 Maximum import size: 100 MB.
               </p>
               <div className="actions">
@@ -1064,6 +1079,7 @@ export function Dashboard({
               {backup && (
                 <div className="notice">
                   <strong>Restore preview</strong>
+                  <p>{backup.backup.rows.filter(r=>r.kind==="heir_account").length} heir accounts · {backup.backup.rows.filter(r=>r.kind==="heir_entry").length} heir entries</p>
                   <p>
                     {
                       backup.backup.rows.filter(
@@ -1090,7 +1106,7 @@ export function Dashboard({
                   </p>
                   <p>
                     Merge updates matching IDs. Replace removes current records
-                    missing from this backup. Changes synchronize after restore.
+                    missing from this backup. Version 3 Replace affects both workspaces; older backups preserve heirs records. Changes synchronize after restore.
                   </p>
                   <div className="actions">
                     {["Merge", "Replace"].map((mode) => (
@@ -1113,6 +1129,7 @@ export function Dashboard({
                                 a.state.rows,
                                 backup.backup.rows,
                                 mode as "Merge" | "Replace",
+                                backup.backup.version,
                               );
                               await a.change(rows);
                               setBackup(null);
@@ -1205,7 +1222,8 @@ export function Dashboard({
             </section>
           ))}
       </main>
-      <nav className="mobile-nav">
+      <nav className={inHeirs ? "mobile-nav heirs-mobile-nav" : "mobile-nav"}>
+      {inHeirs ? <>{[["accounts","Accounts"],["entries","Entries"],["reports","Reports"]].map(([key,label])=><button key={key} className={panel==="heirs_"+key?"active":""} onClick={()=>setPanel("heirs_"+key)}><Wallet size={20}/>{label}</button>)}</> : <>
         <button
           className={panel === "cash" ? "active" : ""}
           onClick={() => setPanel("cash")}
@@ -1238,6 +1256,7 @@ export function Dashboard({
           <Settings size={20} />
           Settings
         </button>
+</>}
       </nav>
       {typeEditor !== undefined && (
         <PaymentTypeForm

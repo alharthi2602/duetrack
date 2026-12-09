@@ -1420,3 +1420,68 @@ fieldset {
 .cash-account-selection .check span { min-width: 0; overflow-wrap: anywhere; }
 .cash-attachment { min-width: 0; margin: 16px 0; }
 .cash-attachment .receipt-name { margin: 10px 0; }
+
+.workspace-switcher {display:block;font-size:.85rem;font-weight:600;margin:0 0 22px;}
+.workspace-switcher select {margin-top:8px;font-size:.85rem;padding:10px;min-width:0;}
+.sidebar .brand {margin-bottom:24px;}
+.mobile-workspace {display:none;}
+.heirs-workspace,.heirs-columns,.heirs-account-detail {min-width:0;}
+.heirs-overview .total-card {border-width:2px;box-shadow:var(--shadow);}
+.heirs-overview strong {font-size:clamp(1.2rem,1.5vw,1.85rem);}
+.heirs-in {color:#137357;}
+.heirs-out {color:#b54034;}
+[data-theme="dark"] .heirs-in {color:#70dfb7;}
+[data-theme="dark"] .heirs-out {color:#ff9b90;}
+.heirs-columns {display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start;}
+.heirs-account-list {padding:16px;}
+.heirs-account-list button {display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;margin:6px 0;border:0;overflow-wrap:anywhere;}
+.heirs-account-list button.selected {background:var(--primary);color:#fff;}
+.heirs-account-list small {font-size:.8rem;}
+.heirs-notes {white-space:pre-wrap;overflow-wrap:anywhere;}
+.heirs-account-detail .detail-amount {margin-bottom:10px;}
+.heirs-history-heading {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:24px;}
+.heirs-table-wrap {overflow-x:auto;width:100%;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;}
+.heirs-table {width:100%;min-width:620px;border-collapse:collapse;text-align:left;font-size:.85rem;}
+.heirs-table th,.heirs-table td {padding:12px;vertical-align:top;border-bottom:1px solid var(--line);}
+.heirs-table th {background:var(--tint);font-weight:600;}
+.heirs-table td {overflow-wrap:anywhere;}
+.heirs-table td:nth-child(2) {min-width:180px;max-width:260px;}
+.heirs-table td small {display:block;color:var(--muted);margin-top:5px;}
+.heirs-table .scheduled {color:#9c5c00;}
+.heirs-table .actions {min-width:100px;}
+.heirs-empty {padding:16px;color:var(--muted);}
+.heirs-editor input,.heirs-editor select {max-width:100%;}
+.heirs-report-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+.heirs-report-totals div {min-width:0;}
+.heirs-report-totals dt {color:var(--muted);margin-bottom:8px;}
+.heirs-report-totals dd {margin:0;font-weight:700;font-size:1.15rem;overflow-wrap:anywhere;}
+.heirs-workspace fieldset .check {margin-top:14px;}
+.heirs-workspace .check input {flex-shrink:0;}
+.heirs-workspace .check span {min-width:0;overflow-wrap:anywhere;}
+@media(max-width:800px) {
+ .mobile-workspace {display:block;}
+ .heirs-columns {grid-template-columns:minmax(0,1fr);}
+ .heirs-overview strong {font-size:1.65rem;}
+ .heirs-mobile-nav button {width:33.333%;}
+ .mobile-heirs-settings {padding:8px;flex-shrink:0;}
+ .mobile-brand:has(.mobile-heirs-settings) .mobile-header-signout {margin-left:0;}
+ .heirs-report-totals {grid-template-columns:minmax(0,1fr);}
+}
+@media print {
+ body:has(#heirs-report) * {visibility:hidden;}
+ #heirs-report,#heirs-report * {visibility:visible!important;}
+ #heirs-report {position:absolute;top:0;left:0;width:100%;color:#000;background:#fff;}
+ body:has(#heirs-report) .sidebar,body:has(#heirs-report) .mobile-nav,body:has(#heirs-report) .workspace-switcher,body:has(#heirs-report) .mobile-brand,body:has(#heirs-report) .topbar {display:none;}
+ #heirs-report .no-print {display:none!important;}
+ #heirs-report .settings-card {box-shadow:none;background:#fff;color:#000;border-color:#999;}
+ #heirs-report .heirs-table-wrap {overflow:visible;}
+ #heirs-report .heirs-table {min-width:0;font-size:10pt;}
+ #heirs-report .heirs-table td:nth-child(2) {min-width:0;}
+ #heirs-report tr {break-inside:avoid;}
+ #heirs-report th {background:#eee;color:#000;}
+ #heirs-report .heirs-in,#heirs-report .heirs-out {color:#000;}
+}
+
+/* Keep every navigation control reachable on short landscape screens. */
+.sidebar {overflow-y:auto;}
+.sidebar > * {flex-shrink:0;}

@@ -21,7 +21,7 @@ Only `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY` go into the fro
 ## Enable the cloud backend (your account access required)
 
 1. Create a Supabase project in your own account. Record its project URL and public publishable/anon key under Project Settings / API. Set the two values in `.env` or your host's build environment.
-2. For a new project, apply `supabase/migrations/001_duetrack.sql` then `supabase/migrations/002_cash_and_income.sql` and `supabase/migrations/003_cash_attachments.sql` in the SQL editor, or use the Supabase CLI: `supabase login`, `supabase link --project-ref YOUR_PROJECT_REF`, `supabase db push`. The migration creates records, ownership policies, the atomic sync RPC, and a private 10 MB receipts bucket. Don't rerun applied migrations; add new migrations for changes.
+2. For a new project, apply `supabase/migrations/001_duetrack.sql` then `supabase/migrations/002_cash_and_income.sql` then `supabase/migrations/003_cash_attachments.sql` and `supabase/migrations/004_heirs_accounts.sql` in the SQL editor, or use the Supabase CLI: `supabase login`, `supabase link --project-ref YOUR_PROJECT_REF`, `supabase db push`. The migration creates records, ownership policies, the atomic sync RPC, and a private 10 MB receipts bucket. Don't rerun applied migrations; add new migrations for changes.
 3. Enable email/password authentication. Keep email verification enabled. Under Authentication / URL Configuration, set Site URL to your final HTTPS origin and allow that origin as a redirect URL for recovery and verification. Add localhost only for development.
 4. Configure a production SMTP provider for reliable confirmation and recovery email. Supabase's built-in mail service has restrictive limits and is intended for trials. Check your plan's current rates.
 5. Realtime is enabled for the records table by the migration. The app also refreshes every 15 seconds while visible, on reconnect, and on returning to the foreground. Realtime is an additional refresh trigger.
@@ -36,6 +36,20 @@ The current Netlify production site is connected to `alharthi2602/duetrack`, bra
 
 Prefer your own stable HTTPS origin for production. Set the Supabase auth redirect URLs to that exact origin. CSP can be tightened at your hosting layer: allow your Supabase project for API/WebSocket connections, `blob:` for receipt views, and only your own assets. No third-party analytics or payment data logging is included.
 
+## The Heirs Accounts (existing production project)
+
+This independent workspace has its own named cash accounts, cash-entry screens and date-range reports. Switch between **Payments & properties** and **The Heirs Accounts** using the Workspace selector. An heir's name is an account label; it does not create a login or alter existing user permissions. Heirs balances are excluded from property/payment totals, cash ledgers and coverage forecasts.
+
+1. Export a DueTrack backup and wait for **Saved**.
+2. Ensure the earlier migrations have been applied in order. Projects already using cash attachments need to run **only** `supabase/migrations/004_heirs_accounts.sql` in Supabase SQL Editor. Do not rerun 001–003. If 003 was never applied, apply it before 004. The app displays Backend update required until 004 is available.
+3. Reopen the updated app online. Its capability check runs every 15 seconds until enabled.
+4. In **Accounts**, add an heir account with its name, currency, opening date, opening balance, notes and optional private attachment. Record **Money in** or **Money out** in the account or **Cash entries** screen. Once entries exist, use dated adjustments instead of editing the opening balance/date/currency. Edits and deletions require confirmation. Account deletion is blocked while active entries remain.
+5. Available cash is opening balance plus entries dated through today in the account timezone. Future openings contribute zero until their date. Future entries are shown as Scheduled and affect only projected running balances or reports that include their dates.
+6. In **Reports**, select one, several or all accounts and an inclusive date range. The start must be on or after every selected account's opening date. Each account statement has opening balance, money in/out, closing balance and a running transaction history. Totals are grouped by currency without conversion. CSV export preserves decimal amounts and neutralizes spreadsheet formulas in user text. **Print / Save PDF** prints the report through the browser.
+7. ZIP exports now use version 3 and include both workspaces and their attachment bytes. Imports accept versions 1–3. Replacing from an older version 1/2 backup preserves heirs records; version 3 Replace affects both workspaces. Review the preview and keep a backup before replacing. Close older installed clients and reopen online before exporting a new backup.
+
+The migration adds `heir_account` and `heir_entry` kinds to the existing private records table, retains owner RLS and version/idempotency checks, and uses explicit authenticated function grants. It blocks links between heir entries and property cash/payment types. Attachments use the same private receipts bucket, immutable object IDs, cleanup protection and offline account storage. A backend capability guard prevents unsupported heirs mutations from being queued before migration 004 is installed.
+
 ## Cash attachments update (existing production project)
 
 1. Export a DueTrack ZIP backup and wait for **Saved**.
@@ -43,7 +57,7 @@ Prefer your own stable HTTPS origin for production. Set the Supabase auth redire
 3. Reopen DueTrack online. The app checks capabilities every 15 seconds until attachment support is available. Forecast account checkboxes and ordinary cash editing work without this migration; attachment controls stay disabled until it is applied.
 4. Add or edit a cash account or cash entry and optionally attach a PDF, JPG, PNG or WebP up to 10 MB. Each record has one attachment; choose a new file to replace it or check **Remove current attachment**. Saved attachments have **View attachment** and **Download attachment** controls. Files use the existing private receipts bucket and the same account isolation, offline cache and immutable object IDs as payment receipts.
 5. Attachment bytes and the pending cash record are staged in the same serialized account operation so synchronization cannot clean up a newly selected file between staging and save. Replacement/deletion queues the old file for the existing scheduled cleanup, which preserves files referenced by any active payment or cash record.
-6. ZIP backup version 2 already includes cash records and now includes their attachment bytes. Old backups remain importable. Test a fresh export/restore and check **Saved** before relying on cloud confirmation. Existing attachment-free records need no conversion.
+6. ZIP backups include cash records and their attachment bytes; current exports use version 3. Old backups remain importable. Test a fresh export/restore and check **Saved** before relying on cloud confirmation. Existing attachment-free records need no conversion.
 
 The **Coverage forecast** cash account dropdown has been replaced by independent checkboxes. Select any combination, use **Select all**, or **Clear** and choose again. With none selected, no balance or forecast result is shown. Selected accounts keep separate ledgers; balances and forecasts are combined only within the same currency.
 
@@ -97,7 +111,7 @@ Restore is queued as individual versioned mutations, not a global cloud transact
 
 ## Backup and restore
 
-Settings → Export backup downloads a ZIP containing `backup.json` plus `receipts/<attachment-id>`. Version 2 includes active payment types, payments (including recurrence settings), cash accounts, cash ledger entries, preferences, and receipt bytes. Imports still accept version 1 payment-only backups; new exports use version 2. Older app versions cannot import version 2 backups. Every referenced attachment must be readable; export fails clearly if a receipt cannot be retrieved. Keep the ZIP private—it contains your payment information.
+Settings → Export backup downloads a ZIP containing `backup.json` plus `receipts/<attachment-id>`. Version 3 includes active payment types, payments (including recurrence settings), property cash records, heirs accounts and entries, preferences, and receipt bytes. Imports still accept versions 1 and 2; new exports use version 3. Older app versions cannot import version 3 backups. Every referenced attachment must be readable; export fails clearly if a receipt cannot be retrieved. Keep the ZIP private—it contains your payment information.
 
 Settings → Import backup validates the ZIP, format version, field values, duplicate IDs, payment-type references, and attachment sizes. It previews counts before applying. Merge updates matching IDs and preserves other records; Replace adds deletion markers for records not present, with explicit confirmation. IDs preserve attachment relationships and prevent duplicate imports. The expanded/import size limit is 100 MB, and uploads remain subject to the 10 MB per-receipt limit. Backups are intended for the same account. Importing IDs already owned by another account is denied by backend authorization.
 
