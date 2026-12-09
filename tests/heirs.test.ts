@@ -35,7 +35,8 @@ describe("Independent heirs accounts",()=>{
   expect(decimalMoney(999999999999999999n,"AED")).toBe("9999999999999999.99");
   expect(decimalMoney(-29n,"AED")).toBe("-0.29");
   const named={...account,data:{...account.data,name:"=DANGEROUS()"}},r=entry(29);r.data.description='@FORMULA,"quoted"';
-  const csv=heirReportCsv([heirStatement(named,[r],"2026-12-01","2026-12-09")]);expect(csv).toContain("'=DANGEROUS()");expect(csv).toContain("'@FORMULA");expect(csv).toContain('""quoted""');expect(csv).toContain('"0.29"');
+  const csv=heirReportCsv([heirStatement(named,[r],"2026-12-01","2026-12-09")]);expect(csv).toContain("'=DANGEROUS()");expect(csv).toContain("'@FORMULA");
+  const spaced={...named,data:{...named.data,name:"  =SUM(1,2)"}};expect(heirReportCsv([heirStatement(spaced,[],"2026-12-01","2026-12-09")])).toContain("'  =SUM(1,2)");expect(csv).toContain('""quoted""');expect(csv).toContain('"0.29"');
  });
  it("includes heirs and attachment bytes in v3 restores and protects them from legacy Replace",()=>{
   const proof={id:crypto.randomUUID(),name:"heir.pdf",mime:"application/pdf",size:10};

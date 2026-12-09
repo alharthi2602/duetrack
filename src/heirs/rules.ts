@@ -60,7 +60,7 @@ export function decimalMoney(amount: bigint, currency: string) {
   return (amount<0n?"-":"")+(abs/factor).toString()+(digits?"."+(abs%factor).toString().padStart(digits,"0"):"");
 }
 function csvCell(value: string, numeric=false) {
-  const safe = !numeric && /^[=+\-@\t\r\n]/.test(value) ? "'"+value : value;
+  const safe = !numeric && /^(\s*[=+\-@]|[\t\r\n])/.test(value) ? "'"+value : value;
   return '"'+safe.replaceAll('"','""')+'"';
 }
 export function heirReportCsv(statements: HeirStatement[]) {

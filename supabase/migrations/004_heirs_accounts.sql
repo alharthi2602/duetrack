@@ -1,5 +1,9 @@
 -- Apply after 003_cash_attachments.sql. Heirs accounts are independent record kinds.
 begin;
+do $$ begin
+ if to_regprocedure('public.duetrack_capabilities()') is null then raise exception 'Apply 002_cash_and_income.sql and 003_cash_attachments.sql before 004_heirs_accounts.sql'; end if;
+ if not coalesce((public.duetrack_capabilities()->>'cashAttachments')::boolean,false) then raise exception 'Apply 003_cash_attachments.sql before 004_heirs_accounts.sql'; end if;
+end $$;
 alter table public.records drop constraint if exists records_kind_check;
 alter table public.records add constraint records_kind_check check(kind in ('payment','type','preferences','cash_account','cash_entry','heir_account','heir_entry'));
 do $$ begin

@@ -53,6 +53,8 @@ beforeAll(async () => {
   await db.exec(
     readFileSync("supabase/migrations/002_cash_and_income.sql", "utf8"),
   );
+  await expect(db.exec(readFileSync("supabase/migrations/004_heirs_accounts.sql", "utf8"))).rejects.toThrow("003_cash_attachments.sql");
+  await db.exec("rollback");
   await db.exec(readFileSync("supabase/migrations/003_cash_attachments.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/004_heirs_accounts.sql", "utf8"));
 }, 30000);

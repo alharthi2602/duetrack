@@ -96,6 +96,7 @@ function ConflictSummary({ row }: { row: Row }) {
             money(row.data.openingBalance, row.data.currency),
           ],
           ["Opening date", displayDate(row.data.openingDate)],
+          ...(row.kind === "heir_account" ? [["Notes", row.data.notes || "—"]] : []),
           ["Status", row.deleted ? "Deleted" : "Active"],
           ["Attachment", row.data.attachment?.name || "None"],
         ].map(([label, value]) => (

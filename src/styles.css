@@ -1481,3 +1481,7 @@ fieldset {
  #heirs-report th {background:#eee;color:#000;}
  #heirs-report .heirs-in,#heirs-report .heirs-out {color:#000;}
 }
+
+/* Keep every navigation control reachable on short landscape screens. */
+.sidebar {overflow-y:auto;}
+.sidebar > * {flex-shrink:0;}
