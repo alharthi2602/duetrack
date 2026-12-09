@@ -1022,8 +1022,8 @@ export function Dashboard({
             <section className="settings-card">
               <h2>Backup & restore</h2>
               <p className="muted">
-                Download one ZIP with your payments, types, cash accounts, cash
-                entries, preferences and receipts. Store it somewhere private.
+                Download one ZIP with both workspaces: payments, property cash,
+                heirs accounts and entries, preferences and attachments. Store it somewhere private.
                 Maximum import size: 100 MB.
               </p>
               <div className="actions">
