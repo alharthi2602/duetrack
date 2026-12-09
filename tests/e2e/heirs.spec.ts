@@ -54,4 +54,12 @@ test("heirs attachments, editing, backup and legacy restore preserve private cas
  const legacy={...manifest,version:2,rows:manifest.rows.filter((r:any)=>r.kind!=="heir_account"&&r.kind!=="heir_entry")};
  await nav(page,"settings");await page.getByLabel("Import backup").setInputFiles({name:"legacy.zip",mimeType:"application/zip",buffer:Buffer.from(zipSync({"backup.json":strToU8(JSON.stringify(legacy))}))});page.once("dialog",d=>d.accept());await page.getByRole("button",{name:"Replace",exact:true}).click();await nav(page,"accounts");await expect(page.locator(".heirs-account-detail .detail-amount")).toContainText("850.00");
  await page.reload();await page.getByRole("button",{name:"Explore the local preview"}).click();await page.getByRole("combobox",{name:"Workspace",exact:true}).selectOption("heirs");await expect(page.locator(".heirs-account-detail .detail-amount")).toContainText("850.00");
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await context.setOffline(true);await page.reload();
+ await page.getByRole("button",{name:"Explore the local preview"}).click();
+ await page.getByRole("combobox",{name:"Workspace",exact:true}).selectOption("heirs");
+ await expect(page.locator(".heirs-account-detail .detail-amount")).toContainText("850.00");
+ await expect(page.getByRole("region",{name:"Attachment for Maintenance",exact:true}).getByText("heir-entry.pdf")).toBeVisible();
+ await context.setOffline(false);
 });
